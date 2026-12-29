@@ -1,0 +1,430 @@
+// ============================================================================
+// Egypt Telecommunications Sector Analysis (2002-2022)
+// Complete DAX Measure Library — Organized by Display Folder (Tasks 2-7 + Bonus)
+// All monetary outputs in US$ million except per capita (US$/person) & EGP refs.
+// ============================================================================
+
+// ============================================================================
+// DISPLAY FOLDER: 01 - FX Conversion (Task 2)
+// ============================================================================
+
+// Public sector output in nominal EGP million (raw reference)
+Public (EGP M) =
+SUM('Telecommunications'[Public_EGP_M])
+
+// Private sector output in nominal EGP million (raw reference)
+Private (EGP M) =
+SUM('Telecommunications'[Private_EGP_M])
+
+// Total sector output in nominal EGP million (raw reference)
+Total (EGP M) =
+SUM('Telecommunications'[Total_EGP_M])
+
+// Selected official exchange rate (EGP per 1 US$, period average)
+Avg FX Rate (EGP/US$) =
+AVERAGE('ExchangeRates'[EGP_per_USD])
+
+// Public sector output converted to US$ million (row-by-row division by Year FX rate)
+Public (US$ M) =
+SUMX(
+    'Telecommunications',
+    DIVIDE('Telecommunications'[Public_EGP_M], RELATED('ExchangeRates'[EGP_per_USD]))
+)
+
+// Private sector output converted to US$ million
+Private (US$ M) =
+SUMX(
+    'Telecommunications',
+    DIVIDE('Telecommunications'[Private_EGP_M], RELATED('ExchangeRates'[EGP_per_USD]))
+)
+
+// Total sector output converted to US$ million
+Total (US$ M) =
+SUMX(
+    'Telecommunications',
+    DIVIDE('Telecommunications'[Total_EGP_M], RELATED('ExchangeRates'[EGP_per_USD]))
+)
+
+// Dynamic selected series in US$ million (driven by SeriesSelector slicer)
+Selected Series (US$ M) =
+VAR Sel = SELECTEDVALUE('SeriesSelector'[Series], "Total")
+RETURN
+    SWITCH(
+        Sel,
+        "Public", [Public (US$ M)],
+        "Private", [Private (US$ M)],
+        [Total (US$ M)]
+    )
+
+// Dynamic selected series in EGP million (driven by SeriesSelector slicer)
+Selected Series (EGP M) =
+VAR Sel = SELECTEDVALUE('SeriesSelector'[Series], "Total")
+RETURN
+    SWITCH(
+        Sel,
+        "Public", [Public (EGP M)],
+        "Private", [Private (EGP M)],
+        [Total (EGP M)]
+    )
+
+
+// ============================================================================
+// DISPLAY FOLDER: 02 - Descriptive Stats (Task 3)
+// ============================================================================
+
+// Quarterly observations count in current filter context
+Obs Count (Quarters) =
+COUNTROWS('Telecommunications')
+
+// Mean quarterly value (US$ million) for Total
+Mean Quarterly Total (US$ M) =
+AVERAGEX(
+    'Telecommunications',
+    DIVIDE('Telecommunications'[Total_EGP_M], RELATED('ExchangeRates'[EGP_per_USD]))
+)
+
+// Median quarterly value (US$ million) for Total
+Median Quarterly Total (US$ M) =
+MEDIANX(
+    'Telecommunications',
+    DIVIDE('Telecommunications'[Total_EGP_M], RELATED('ExchangeRates'[EGP_per_USD]))
+)
+
+// Sample standard deviation (quarterly, US$ million) for Total
+Std Dev Quarterly Total (US$ M) =
+STDEVX.S(
+    'Telecommunications',
+    DIVIDE('Telecommunications'[Total_EGP_M], RELATED('ExchangeRates'[EGP_per_USD]))
+)
+
+// Minimum quarterly value (US$ million) for Total
+Min Quarterly Total (US$ M) =
+MINX(
+    'Telecommunications',
+    DIVIDE('Telecommunications'[Total_EGP_M], RELATED('ExchangeRates'[EGP_per_USD]))
+)
+
+// Maximum quarterly value (US$ million) for Total
+Max Quarterly Total (US$ M) =
+MAXX(
+    'Telecommunications',
+    DIVIDE('Telecommunications'[Total_EGP_M], RELATED('ExchangeRates'[EGP_per_USD]))
+)
+
+// Coefficient of Variation (quarterly, %) = Std Dev / Mean
+CV Quarterly Total (%) =
+DIVIDE([Std Dev Quarterly Total (US$ M)], [Mean Quarterly Total (US$ M)])
+
+// Quarterly descriptive stats for Public & Private
+Mean Quarterly Public (US$ M) =
+AVERAGEX('Telecommunications', DIVIDE('Telecommunications'[Public_EGP_M], RELATED('ExchangeRates'[EGP_per_USD])))
+
+Median Quarterly Public (US$ M) =
+MEDIANX('Telecommunications', DIVIDE('Telecommunications'[Public_EGP_M], RELATED('ExchangeRates'[EGP_per_USD])))
+
+Std Dev Quarterly Public (US$ M) =
+STDEVX.S('Telecommunications', DIVIDE('Telecommunications'[Public_EGP_M], RELATED('ExchangeRates'[EGP_per_USD])))
+
+Min Quarterly Public (US$ M) =
+MINX('Telecommunications', DIVIDE('Telecommunications'[Public_EGP_M], RELATED('ExchangeRates'[EGP_per_USD])))
+
+Max Quarterly Public (US$ M) =
+MAXX('Telecommunications', DIVIDE('Telecommunications'[Public_EGP_M], RELATED('ExchangeRates'[EGP_per_USD])))
+
+CV Quarterly Public (%) =
+DIVIDE([Std Dev Quarterly Public (US$ M)], [Mean Quarterly Public (US$ M)])
+
+Mean Quarterly Private (US$ M) =
+AVERAGEX('Telecommunications', DIVIDE('Telecommunications'[Private_EGP_M], RELATED('ExchangeRates'[EGP_per_USD])))
+
+Median Quarterly Private (US$ M) =
+MEDIANX('Telecommunications', DIVIDE('Telecommunications'[Private_EGP_M], RELATED('ExchangeRates'[EGP_per_USD])))
+
+Std Dev Quarterly Private (US$ M) =
+STDEVX.S('Telecommunications', DIVIDE('Telecommunications'[Private_EGP_M], RELATED('ExchangeRates'[EGP_per_USD])))
+
+Min Quarterly Private (US$ M) =
+MINX('Telecommunications', DIVIDE('Telecommunications'[Private_EGP_M], RELATED('ExchangeRates'[EGP_per_USD])))
+
+Max Quarterly Private (US$ M) =
+MAXX('Telecommunications', DIVIDE('Telecommunications'[Private_EGP_M], RELATED('ExchangeRates'[EGP_per_USD])))
+
+CV Quarterly Private (%) =
+DIVIDE([Std Dev Quarterly Private (US$ M)], [Mean Quarterly Private (US$ M)])
+
+// Annual Total (US$ M) — identical to SUMX when grouped by Year; explicit for cards/matrices
+Annual Total (US$ M) =
+SUMX(
+    VALUES('DimYear'[Year]),
+    [Total (US$ M)]
+)
+
+// Annual Mean (US$ M) across selected years
+Mean Annual Total (US$ M) =
+AVERAGEX(
+    VALUES('DimYear'[Year]),
+    [Total (US$ M)]
+)
+
+
+// ============================================================================
+// DISPLAY FOLDER: 03 - Growth & CAGR (Task 4)
+// ============================================================================
+
+// Prior-year Total in US$ million
+Total PY (US$ M) =
+VAR CurrYear = SELECTEDVALUE('DimYear'[Year])
+RETURN
+    IF(
+        NOT ISBLANK(CurrYear),
+        CALCULATE([Total (US$ M)], 'DimYear'[Year] = CurrYear - 1, ALL('DimYear'))
+    )
+
+// YoY Growth % for Total (US$ M)
+YoY Growth Total (US$ %) =
+VAR Curr = [Total (US$ M)]
+VAR Prev = [Total PY (US$ M)]
+RETURN
+    IF(NOT ISBLANK(Prev) && Prev <> 0, DIVIDE(Curr - Prev, Prev))
+
+// YoY Growth % for EGP Total (for currency-illusion comparison)
+YoY Growth Total (EGP %) =
+VAR CurrYear = SELECTEDVALUE('DimYear'[Year])
+VAR Curr = [Total (EGP M)]
+VAR Prev = IF(NOT ISBLANK(CurrYear), CALCULATE([Total (EGP M)], 'DimYear'[Year] = CurrYear - 1, ALL('DimYear')))
+RETURN
+    IF(NOT ISBLANK(Prev) && Prev <> 0, DIVIDE(Curr - Prev, Prev))
+
+// Dynamic CAGR (US$ M) across currently filtered Start/End years
+CAGR Total (US$ %) =
+VAR MinY = MIN('DimYear'[Year])
+VAR MaxY = MAX('DimYear'[Year])
+VAR N = MaxY - MinY
+VAR StartVal = CALCULATE([Total (US$ M)], 'DimYear'[Year] = MinY, ALL('DimYear'))
+VAR EndVal = CALCULATE([Total (US$ M)], 'DimYear'[Year] = MaxY, ALL('DimYear'))
+RETURN
+    IF(N > 0 && StartVal > 0 && EndVal > 0, POWER(DIVIDE(EndVal, StartVal), DIVIDE(1, N)) - 1)
+
+// Overall Full-Period CAGR (2002-2022) in US$ M (fixed benchmark)
+CAGR 2002-2022 (US$ %) =
+VAR StartVal = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2002, ALL('DimYear'))
+VAR EndVal = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2022, ALL('DimYear'))
+RETURN
+    POWER(DIVIDE(EndVal, StartVal), DIVIDE(1, 20)) - 1
+
+// Overall Full-Period CAGR (2002-2022) in nominal EGP M (for comparison)
+CAGR 2002-2022 (EGP %) =
+VAR StartVal = CALCULATE([Total (EGP M)], 'DimYear'[Year] = 2002, ALL('DimYear'))
+VAR EndVal = CALCULATE([Total (EGP M)], 'DimYear'[Year] = 2022, ALL('DimYear'))
+RETURN
+    POWER(DIVIDE(EndVal, StartVal), DIVIDE(1, 20)) - 1
+
+// Sub-period CAGRs (fixed benchmarks per rubric)
+CAGR 2002-2007 (US$ %) =
+VAR S = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2002, ALL('DimYear'))
+VAR E = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2007, ALL('DimYear'))
+RETURN POWER(DIVIDE(E, S), 1/5) - 1
+
+CAGR 2008-2010 (US$ %) =
+VAR S = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2008, ALL('DimYear'))
+VAR E = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2010, ALL('DimYear'))
+RETURN POWER(DIVIDE(E, S), 1/2) - 1
+
+CAGR 2011-2015 (US$ %) =
+VAR S = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2011, ALL('DimYear'))
+VAR E = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2015, ALL('DimYear'))
+RETURN POWER(DIVIDE(E, S), 1/4) - 1
+
+CAGR 2016-2019 (US$ %) =
+VAR S = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2016, ALL('DimYear'))
+VAR E = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2019, ALL('DimYear'))
+RETURN POWER(DIVIDE(E, S), 1/3) - 1
+
+CAGR 2020-2022 (US$ %) =
+VAR S = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2020, ALL('DimYear'))
+VAR E = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2022, ALL('DimYear'))
+RETURN POWER(DIVIDE(E, S), 1/2) - 1
+
+// Best Year & Worst Year (YoY % in Total US$ M)
+Best Year YoY (%) =
+MAXX(
+    FILTER(VALUES('DimYear'[Year]), NOT ISBLANK([YoY Growth Total (US$ %)])),
+    [YoY Growth Total (US$ %)]
+)
+
+Worst Year YoY (%) =
+MINX(
+    FILTER(VALUES('DimYear'[Year]), NOT ISBLANK([YoY Growth Total (US$ %)])),
+    [YoY Growth Total (US$ %)]
+)
+
+// Structural Break Distortion Check: Chain-linked CAGR excluding 2006 & 2012
+CAGR Excl 2006 & 2012 Breaks (%) =
+VAR Ratios =
+    ADDCOLUMNS(
+        FILTER(ALL('DimYear'[Year]), 'DimYear'[Year] >= 2003 && 'DimYear'[Year] <> 2006 && 'DimYear'[Year] <> 2012),
+        "@Ratio",
+            VAR Y = 'DimYear'[Year]
+            VAR Curr = CALCULATE([Total (US$ M)], 'DimYear'[Year] = Y, ALL('DimYear'))
+            VAR Prev = CALCULATE([Total (US$ M)], 'DimYear'[Year] = Y - 1, ALL('DimYear'))
+            RETURN DIVIDE(Curr, Prev)
+    )
+VAR CountR = COUNTROWS(Ratios)
+VAR LogSum = SUMX(Ratios, LN([@Ratio]))
+RETURN
+    EXP(DIVIDE(LogSum, CountR)) - 1
+
+// Structural Break Check: Post-2006 CAGR (2007-2022)
+CAGR 2007-2022 Post-Break (%) =
+VAR S = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2007, ALL('DimYear'))
+VAR E = CALCULATE([Total (US$ M)], 'DimYear'[Year] = 2022, ALL('DimYear'))
+RETURN POWER(DIVIDE(E, S), 1/15) - 1
+
+
+// ============================================================================
+// DISPLAY FOLDER: 04 - Sector Structure (Task 5)
+// ============================================================================
+
+// Private sector share (%) of Total output
+Private Share (%) =
+DIVIDE([Private (US$ M)], [Total (US$ M)])
+
+// Public sector share (%) of Total output
+Public Share (%) =
+DIVIDE([Public (US$ M)], [Total (US$ M)])
+
+
+// ============================================================================
+// DISPLAY FOLDER: 05 - Per Capita & GDP Bonus (Task 6)
+// ============================================================================
+
+// Total Population (headcount)
+Population =
+SUM('Population'[Population])
+
+// Annual Telecom Output per Capita (US$/person)
+Per Capita (US$/person) =
+DIVIDE([Total (US$ M)] * 1000000, [Population])
+
+// YoY Growth % of Per Capita Output (US$/person)
+YoY Per Capita Growth (%) =
+VAR CurrYear = SELECTEDVALUE('DimYear'[Year])
+VAR Curr = [Per Capita (US$/person)]
+VAR Prev =
+    IF(
+        NOT ISBLANK(CurrYear),
+        CALCULATE([Per Capita (US$/person)], 'DimYear'[Year] = CurrYear - 1, ALL('DimYear'))
+    )
+RETURN
+    IF(NOT ISBLANK(Prev) && Prev <> 0, DIVIDE(Curr - Prev, Prev))
+
+// Per Capita CAGR (2002-2022)
+CAGR Per Capita 2002-2022 (%) =
+VAR S = CALCULATE([Per Capita (US$/person)], 'DimYear'[Year] = 2002, ALL('DimYear'))
+VAR E = CALCULATE([Per Capita (US$/person)], 'DimYear'[Year] = 2022, ALL('DimYear'))
+RETURN POWER(DIVIDE(E, S), 1/20) - 1
+
+// Bonus: Telecommunications % of Egypt Total GDP (current US$)
+Egypt GDP (US$ M) =
+SUM('EgyptGDP_Bonus'[Egypt_GDP_USD_Million])
+
+Telecom % of Egypt GDP =
+DIVIDE([Total (US$ M)], [Egypt GDP (US$ M)])
+
+
+// ============================================================================
+// DISPLAY FOLDER: 06 - Seasonality & Trend (Task 7)
+// ============================================================================
+
+// Average quarterly Total (US$ M) across all years for Q1-Q4 bar chart
+Avg by Quarter (US$ M) =
+AVERAGEX(
+    'Telecommunications',
+    DIVIDE('Telecommunications'[Total_EGP_M], RELATED('ExchangeRates'[EGP_per_USD]))
+)
+
+// Seasonal Index (Raw: Quarter Mean / Overall Quarterly Mean * 100)
+Seasonal Index (Raw) =
+VAR QMean = [Avg by Quarter (US$ M)]
+VAR OverallMean = CALCULATE([Avg by Quarter (US$ M)], ALL('Telecommunications'[QuarterLabel], 'Telecommunications'[Quarter]))
+RETURN
+    DIVIDE(QMean, OverallMean) * 100
+
+// Detrended Seasonal Index (Average ratio of each quarter to its own Year mean * 100)
+Seasonal Index (Detrended) =
+AVERAGEX(
+    'Telecommunications',
+    VAR Y = 'Telecommunications'[Year]
+    VAR Val = DIVIDE('Telecommunications'[Total_EGP_M], RELATED('ExchangeRates'[EGP_per_USD]))
+    VAR YrMean =
+        CALCULATE(
+            AVERAGEX('Telecommunications', DIVIDE('Telecommunications'[Total_EGP_M], RELATED('ExchangeRates'[EGP_per_USD]))),
+            ALLEXCEPT('Telecommunications', 'Telecommunications'[Year])
+        )
+    RETURN DIVIDE(Val, YrMean) * 100
+)
+
+// Linear Trend Slope (US$ M per quarter) using DAX LINESTX
+Trend Slope (LINESTX, US$ M/Qtr) =
+VAR Tbl =
+    ADDCOLUMNS(
+        SUMMARIZE(ALLSELECTED('Telecommunications'), 'Telecommunications'[TimeIndex]),
+        "@Y", [Total (US$ M)]
+    )
+VAR Fit = LINESTX(Tbl, [@Y], [TimeIndex])
+RETURN
+    MAXX(Fit, [Slope1])
+
+// Linear Trend Intercept (US$ M) using DAX LINESTX
+Trend Intercept (LINESTX, US$ M) =
+VAR Tbl =
+    ADDCOLUMNS(
+        SUMMARIZE(ALLSELECTED('Telecommunications'), 'Telecommunications'[TimeIndex]),
+        "@Y", [Total (US$ M)]
+    )
+VAR Fit = LINESTX(Tbl, [@Y], [TimeIndex])
+RETURN
+    MAXX(Fit, [Intercept])
+
+// Linear Trend R-Squared using DAX LINESTX
+Trend R² (LINESTX) =
+VAR Tbl =
+    ADDCOLUMNS(
+        SUMMARIZE(ALLSELECTED('Telecommunications'), 'Telecommunications'[TimeIndex]),
+        "@Y", [Total (US$ M)]
+    )
+VAR Fit = LINESTX(Tbl, [@Y], [TimeIndex])
+RETURN
+    MAXX(Fit, [CoefficientOfDetermination])
+
+// Trend Line Fitted Value (for plotting alongside actuals)
+Trend Line Value (US$ M) =
+VAR CurrT = SELECTEDVALUE('Telecommunications'[TimeIndex])
+RETURN
+    IF(
+        NOT ISBLANK(CurrT),
+        [Trend Intercept (LINESTX, US$ M)] + [Trend Slope (LINESTX, US$ M/Qtr)] * CurrT
+    )
+
+
+// ============================================================================
+// DISPLAY FOLDER: 07 - Pro Forecast (2023-2025 Multi-Model & FX Scenarios)
+// ============================================================================
+
+FC Base FX-Adj (US$ M) =
+SUM('ForecastScenarios'[FXAdj_Base_USD])
+
+FC Bull FX-Adj (US$ M) =
+SUM('ForecastScenarios'[FXAdj_Bull_USD])
+
+FC Stress FX-Adj (US$ M) =
+SUM('ForecastScenarios'[FXAdj_Stress_USD])
+
+FC ETS Unadjusted (US$ M) =
+SUM('ForecastScenarios'[ETS_PBI_USD])
+
+FC Break-Adj OLS (US$ M) =
+SUM('ForecastScenarios'[OLS_BreakAdj_USD])
+
+FC FX Overstatement Gap (US$ M) =
+[FC ETS Unadjusted (US$ M)] - [FC Base FX-Adj (US$ M)]

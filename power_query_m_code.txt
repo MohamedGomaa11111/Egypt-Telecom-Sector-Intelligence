@@ -1,0 +1,174 @@
+// ============================================================================
+// Egypt Telecommunications Sector Analysis (2002-2022)
+// Complete Power Query (M-Code) Library — Copy-Paste Ready for Power BI Desktop
+// Note: Original Excel file is NEVER modified. Adjust FolderPath parameter if moved.
+// ============================================================================
+
+// ----------------------------------------------------------------------------
+// 0. Parameter: FolderPath (Create as Text parameter in Manage Parameters)
+// ----------------------------------------------------------------------------
+"c:\Users\mohamed\Downloads\Anas\" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+
+// ----------------------------------------------------------------------------
+// 1. Query: Telecommunications (Fact Table — 84 Quarterly Rows, 2002-Q1 to 2022-Q4)
+// Handles: trailing spaces in sheet name & headers, chronological re-sort,
+//          Public + Private = Total check, Period/Date keys, Structural Break & Float flags.
+// ----------------------------------------------------------------------------
+let
+    Source = Excel.Workbook(File.Contents(FolderPath & "Data for Egyptian Sectors (1).xlsx"), null, true),
+    // NOTE: Exact raw sheet name has a trailing space: "Telecommunications "
+    Telecom_Sheet = Source{[Item="Telecommunications ", Kind="Sheet"]}[Data],
+    PromotedHeaders = Table.PromoteHeaders(Telecom_Sheet, [PromoteAllScalars=true]),
+    // Trim leading/trailing spaces from column names ("Public ", "Private ")
+    TrimmedHeaders = Table.TransformColumnNames(PromotedHeaders, Text.Trim),
+    TypedCols = Table.TransformColumnTypes(TrimmedHeaders, {
+        {"Year", Int64.Type},
+        {"Quarter", Int64.Type},
+        {"Public", type number},
+        {"Private", type number},
+        {"Total", type number}
+    }),
+    // Remove any completely blank trailing rows defensively
+    RemovedBlankRows = Table.SelectRows(TypedCols, each [Year] <> null and [Quarter] <> null),
+    // Sort chronologically: raw sheet is sorted by Quarter then Year!
+    SortedChronological = Table.Sort(RemovedBlankRows, {{"Year", Order.Ascending}, {"Quarter", Order.Ascending}}),
+    // Rename raw EGP columns explicitly (units: EGP million at current prices)
+    RenamedEGP = Table.RenameColumns(SortedChronological, {
+        {"Public", "Public_EGP_M"},
+        {"Private", "Private_EGP_M"},
+        {"Total", "Total_EGP_Raw_M"}
+    }),
+    // Recompute Total = Public + Private & verify arithmetic consistency
+    AddedCalcTotal = Table.AddColumn(RenamedEGP, "Total_EGP_M", each [Public_EGP_M] + [Private_EGP_M], type number),
+    AddedCheckDiff = Table.AddColumn(AddedCalcTotal, "Sum_Check_Diff", each Number.Abs([Total_EGP_M] - [Total_EGP_Raw_M]), type number),
+    AddedCheckStatus = Table.AddColumn(AddedCheckDiff, "Data_Check_Status", each
+        if [Public_EGP_M] = null or [Private_EGP_M] = null then "MISSING VALUE"
+        else if [Sum_Check_Diff] > 0.01 then "SUM MISMATCH"
+        else if [Year] = 2015 or [Year] = 2016 then "OK (Raw Total Hardcoded)"
+        else "OK", type text),
+    // Add Period label (e.g., "2015-Q3"), QuarterLabel ("Q1"-"Q4"), QuarterDate (first day of quarter)
+    AddedPeriod = Table.AddColumn(AddedCheckStatus, "Period", each Text.From([Year]) & "-Q" & Text.From([Quarter]), type text),
+    AddedQuarterLabel = Table.AddColumn(AddedPeriod, "QuarterLabel", each "Q" & Text.From([Quarter]), type text),
+    AddedQuarterDate = Table.AddColumn(AddedQuarterLabel, "QuarterDate", each #date([Year], ([Quarter] - 1) * 3 + 1, 1), type date),
+    // Sequential TimeIndex (1..84) for LINESTX regression & trend analysis
+    AddedTimeIndex = Table.AddIndexColumn(AddedQuarterDate, "TimeIndex", 1, 1, Int64.Type),
+    // Flag structural breaks (2006 & 2012) and FX float/devaluation years (2003, 2016, 2022)
+    AddedBreakFlag = Table.AddColumn(AddedTimeIndex, "StructuralBreakFlag", each
+        if [Year] = 2006 then "2006 Structural Break"
+        else if [Year] = 2012 then "2012 Structural Break"
+        else "Normal", type text),
+    AddedFloatFlag = Table.AddColumn(AddedBreakFlag, "FXFloatYearFlag", each
+        if List.Contains({2003, 2016, 2022}, [Year]) then "Float / Devaluation Year"
+        else "Regular Year", type text),
+    // Clean column order
+    Reordered = Table.SelectColumns(AddedFloatFlag, {
+        "TimeIndex", "QuarterDate", "Year", "Quarter", "QuarterLabel", "Period",
+        "Public_EGP_M", "Private_EGP_M", "Total_EGP_M", "Total_EGP_Raw_M",
+        "Sum_Check_Diff", "Data_Check_Status", "StructuralBreakFlag", "FXFloatYearFlag"
+    })
+in
+    Reordered
+
+
+// ----------------------------------------------------------------------------
+// 2. Query: Population (Dimension Table — 21 Annual Rows, 2002-2022)
+// Source: Macrotrends (embedded in Excel workbook). Excludes footer URL row D28:P31.
+// ----------------------------------------------------------------------------
+let
+    Source = Excel.Workbook(File.Contents(FolderPath & "Data for Egyptian Sectors (1).xlsx"), null, true),
+    Pop_Sheet = Source{[Item="Population", Kind="Sheet"]}[Data],
+    KeepFirstTwoCols = Table.SelectColumns(Pop_Sheet, {"Column1", "Column2"}),
+    PromotedHeaders = Table.PromoteHeaders(KeepFirstTwoCols, [PromoteAllScalars=true]),
+    TrimmedHeaders = Table.TransformColumnNames(PromotedHeaders, Text.Trim),
+    FilteredYears = Table.SelectRows(TrimmedHeaders, each [Year] <> null and [Population] <> null),
+    TypedCols = Table.TransformColumnTypes(FilteredYears, {
+        {"Year", Int64.Type},
+        {"Population", Int64.Type}
+    }),
+    SortedYears = Table.Sort(TypedCols, {{"Year", Order.Ascending}})
+in
+    SortedYears
+
+
+// ----------------------------------------------------------------------------
+// 3. Query: ExchangeRates (Dimension Table — 21 Annual Rows, 2002-2022)
+// Source: World Bank WDI PA.NUS.FCRF (IMF IFS), period average EGP per 1 US$
+// Reads from Telecom_Project_Output\exchange_rates_2002_2022.csv
+// ----------------------------------------------------------------------------
+let
+    Source = Csv.Document(
+        File.Contents(FolderPath & "Telecom_Project_Output\exchange_rates_2002_2022.csv"),
+        [Delimiter=",", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.Csv]
+    ),
+    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    TypedCols = Table.TransformColumnTypes(PromotedHeaders, {
+        {"Year", Int64.Type},
+        {"EGP_per_USD", type number},
+        {"FX_Regime_Note", type text},
+        {"Source", type text}
+    }),
+    AddedFloatFlag = Table.AddColumn(TypedCols, "IsFloatYear", each List.Contains({2003, 2016, 2022}, [Year]), type logical),
+    SortedYears = Table.Sort(AddedFloatFlag, {{"Year", Order.Ascending}})
+in
+    SortedYears
+
+
+// ----------------------------------------------------------------------------
+// 4. Query: EgyptGDP_Bonus (Optional Task 6 Bonus — 21 Annual Rows, 2002-2022)
+// Source: World Bank WDI NY.GDP.MKTP.CD (Egypt Total GDP, current US$ million)
+// ----------------------------------------------------------------------------
+let
+    Source = Csv.Document(
+        File.Contents(FolderPath & "Telecom_Project_Output\egypt_gdp_usd_2002_2022.csv"),
+        [Delimiter=",", Columns=3, Encoding=65001, QuoteStyle=QuoteStyle.Csv]
+    ),
+    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    TypedCols = Table.TransformColumnTypes(PromotedHeaders, {
+        {"Year", Int64.Type},
+        {"Egypt_GDP_USD_Million", type number},
+        {"Source", type text}
+    }),
+    SortedYears = Table.Sort(TypedCols, {{"Year", Order.Ascending}})
+in
+    SortedYears
+
+
+// ----------------------------------------------------------------------------
+// 5. Query: DimYear (Central Star-Schema Year Dimension, 2002-2022)
+// Connects 1-to-Many to Telecommunications[Year], and 1-to-1 to ExchangeRates,
+// Population, and EgyptGDP_Bonus — avoids bi-directional filters.
+// ----------------------------------------------------------------------------
+let
+    YearList = {2002..2022},
+    ToTable = Table.FromList(YearList, Splitter.SplitByNothing(), {"Year"}, null, ExtraValues.Error),
+    Typed = Table.TransformColumnTypes(ToTable, {{"Year", Int64.Type}}),
+    AddedSubPeriod = Table.AddColumn(Typed, "SubPeriod", each
+        if [Year] <= 2007 then "2002–2007"
+        else if [Year] <= 2010 then "2008–2010"
+        else if [Year] <= 2015 then "2011–2015"
+        else if [Year] <= 2019 then "2016–2019"
+        else "2020–2022", type text),
+    AddedBreak = Table.AddColumn(AddedSubPeriod, "BreakNote", each
+        if [Year] = 2006 then "2006 Structural Break"
+        else if [Year] = 2012 then "2012 Structural Break"
+        else if [Year] = 2003 or [Year] = 2016 or [Year] = 2022 then "FX Float / Devaluation"
+        else "Normal", type text)
+in
+    AddedBreak
+
+
+// ----------------------------------------------------------------------------
+// 6. Query: SeriesSelector (Disconnected Table for Public/Private/Total Slicer)
+// ----------------------------------------------------------------------------
+let
+    Source = #table(
+        type table [Series = text, SortOrder = Int64.Type],
+        {
+            {"Total", 1},
+            {"Private", 2},
+            {"Public", 3}
+        }
+    )
+in
+    Source
